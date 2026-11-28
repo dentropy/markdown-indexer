@@ -32,7 +32,7 @@ markdown-tools-cli -dir <vault> -site-dir <site>
 
 A frontend reads `<site>` over HTTP (or from disk) and renders it. It does not read the vault, and it does not need the Go source. The normative file shapes are also in:
 
-- [`libs/markdown-indexer/docs/manifest.schema.json`](../libs/markdown-indexer/docs/manifest.schema.json)
+- [`libs/markdown-indexer/docs/directory.schema.json`](../libs/markdown-indexer/docs/directory.schema.json)
 - [`libs/markdown-indexer/docs/articles.schema.json`](../libs/markdown-indexer/docs/articles.schema.json)
 - [`libs/markdown-indexer/docs/backlinks.schema.json`](../libs/markdown-indexer/docs/backlinks.schema.json)
 

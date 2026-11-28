@@ -140,7 +140,7 @@ for documents held somewhere other than an index.
 Unlike the document index, the manifest names the UUID as a field and does not
 collapse duplicates: two documents claiming one UUID are two entries, because
 the manifest describes the files that exist. The shape is
-[manifest.schema.json](manifest.schema.json).
+[directory.schema.json](directory.schema.json).
 
 ## Narrowing the index
 

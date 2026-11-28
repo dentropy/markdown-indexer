@@ -8,7 +8,7 @@ and their field names are fixed. The schemas are kept as files next to this one:
 | [documents.schema.json](documents.schema.json) | The document index, keyed by UUID                  | `$defs.document`   |
 | [wikilinks.schema.json](wikilinks.schema.json) | The graph of wikilinks, inline tags, and front matter edges, keyed by content address | `$defs.wikilink`   |
 | [backlinks.schema.json](backlinks.schema.json) | The incoming links for one document, published at `/backlinks/$UUID.json` | `$defs.backlink` |
-| [manifest.schema.json](manifest.schema.json) | The single-file directory of the vault: every document's title, UUID, and path | `$defs.entry` |
+| [directory.schema.json](directory.schema.json) | The single-file directory of the vault: every document's title, UUID, and path | `$defs.entry` |
 | [assets.schema.json](assets.schema.json) | The hashed non-markdown files, keyed by relative path, when `HashAssets` is on | `$defs.asset` |
 | [articles.schema.json](articles.schema.json) | The published per-document JSON at `/articles/$UUID.json` | the root object |
 
@@ -44,7 +44,7 @@ The `$defs.document` shape is therefore what a single entry under that key looks
 like, not the envelope itself. The manifest is the exception: it names the UUID
 as a field, because its job is to carry one.
 
-The manifest is also derived, not part of the index. `manifest.schema.json`
+The manifest is also derived, not part of the index. `directory.schema.json`
 describes a single JSON file that lists every document with a non-empty UUID by
 `title`, `uuid`, and `path`, ordered by path. `title` is the display title
 (front matter title when it is a non-empty string, otherwise the file name), and

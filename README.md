@@ -103,7 +103,7 @@ mkdir -p site
 markdown-tools-cli -dir ./notes -manifest -out site/manifest.json
 ```
 
-Shape: [`manifest.schema.json`](libs/markdown-indexer/docs/manifest.schema.json).
+Shape: [`directory.schema.json`](libs/markdown-indexer/docs/directory.schema.json).
 
 ## Hash assets
 

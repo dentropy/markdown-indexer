@@ -253,7 +253,7 @@ nothing but the file itself, so its parent directory must already exist.
 `-manifest` is mutually exclusive with `-wikilinks` and `-backlinks`. Duplicate
 UUIDs appear as separate entries because the manifest describes the files that
 exist; `-check-duplicates` is the flag for that fault. The shape is described by
-[`manifest.schema.json`](../markdown-indexer/docs/manifest.schema.json).
+[`directory.schema.json`](../markdown-indexer/docs/directory.schema.json).
 
 ## Assets
 

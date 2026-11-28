@@ -1,7 +1,7 @@
 # The manifest is a flat, path-ordered list, not another UUID-keyed map
 
 The vault manifest is a single JSON file, `{"documents": [...]}`, described by
-[`manifest.schema.json`](../manifest.schema.json). Each entry is `title`,
+[`directory.schema.json`](../directory.schema.json). Each entry is `title`,
 `uuid`, and `path`, in that order, sorted by `path` and then `uuid`. It is
 derived from the index on demand through `Index.Manifest` or `BuildManifest`,
 exactly as backlinks are.

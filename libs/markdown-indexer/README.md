@@ -61,7 +61,7 @@ UUID, ordered by path, carrying only its title, UUID, and path. It is what you
 publish when a consumer needs to turn an identifier into a readable name and
 location without loading the full index. See
 [JSON schema](docs/json-schema.md#json-schema) and
-[`manifest.schema.json`](docs/manifest.schema.json).
+[`directory.schema.json`](docs/directory.schema.json).
 
 ```go
 idx, err := markdownindexer.Scan("./notes", markdownindexer.Options{HashAssets: true})
@@ -90,7 +90,7 @@ Also absent: writing. Every entry point here only reads.
 | [Usage](docs/usage.md)              | Scanning a vault, narrowing the index, indexing a single document            |
 | [Problems](docs/problems.md)        | Broken files, duplicate UUIDs, and checking a vault                          |
 | [Content addressing](docs/content-addressing.md) | How front matter and edges get their CIDs                           |
-| [JSON schema](docs/json-schema.md)  | The JSON shapes of documents, wikilinks, backlinks, the manifest, assets, and articles |
+| [JSON schema](docs/json-schema.md)  | The JSON shapes of documents, wikilinks, backlinks, the directory, assets, and articles |
 
 ## Development
 
