@@ -23,4 +23,4 @@
 A document's identity is its UUID, not its path: a rename leaves the same
 document in place with a new `RelativePath`.
 
-Back to the [README](../README.md).
+Back to the [README](../libs/markdown-indexer/README.md).

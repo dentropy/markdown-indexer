@@ -74,4 +74,4 @@ raw text, which may be a URL, a section anchor, a tag, or a typo.
 How those fields are addressed is described in
 [Content addressing](content-addressing.md).
 
-Back to the [README](../README.md).
+Back to the [README](../libs/markdown-indexer/README.md).

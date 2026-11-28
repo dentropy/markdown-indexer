@@ -183,7 +183,7 @@ matter title, else its file name; entries sort by source name, then link title,
 then source UUID.
 
 `-id` prints a single document's file, the shape described by
-[`backlinks.schema.json`](../markdown-indexer/docs/backlinks.schema.json):
+[`backlinks.schema.json`](../../docs/backlinks.schema.json):
 
 ```sh
 ./markdown-tools-cli -dir testdata/vault -F -q -backlinks -id <uuid>
@@ -253,7 +253,7 @@ nothing but the file itself, so its parent directory must already exist.
 `-manifest` is mutually exclusive with `-wikilinks` and `-backlinks`. Duplicate
 UUIDs appear as separate entries because the manifest describes the files that
 exist; `-check-duplicates` is the flag for that fault. The shape is described by
-[`directory.schema.json`](../markdown-indexer/docs/directory.schema.json).
+[`directory.schema.json`](../../docs/directory.schema.json).
 
 ## Assets
 
@@ -269,7 +269,7 @@ binaries. The hash is a hex sha256 of the file bytes.
 `-assets-dir` writes each file as `site/assets/<sha256>.<ext>`. `-prune`
 applies. `-assets` is mutually exclusive with `-wikilinks`, `-backlinks`,
 `-manifest`, and `-site-dir`. `-backlinks` output is unchanged: no `sha256`
-field. Shape: [`assets.schema.json`](../markdown-indexer/docs/assets.schema.json).
+field. Shape: [`assets.schema.json`](../../docs/assets.schema.json).
 
 ## Static site
 

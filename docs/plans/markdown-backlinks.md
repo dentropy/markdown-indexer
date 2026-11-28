@@ -6,7 +6,7 @@ Implement the `backlinks.schema.json` artifact end to end:
 - `markdown-tools` publishes them as one JSON file per document (writes only).
 - `markdown-tools-cli` exposes `-backlinks` / `-backlinks-dir` on top of both.
 
-The published shape is fixed by `libs/markdown-indexer/docs/backlinks.schema.json`:
+The published shape is fixed by `docs/backlinks.schema.json`:
 `{"document_id": "...", "backlinks": [...]}`, one file per published document at
 `backlinks/<uuid>.json`, with an empty array when nothing links to it.
 
@@ -104,8 +104,8 @@ Top-level `title` only; a non-string or whitespace-only value falls back to
 - Duplicate UUID: deterministic source selection (greatest relative path).
 - `BuildBacklinks(docs)` equals `(&Index{Documents: docs, Edges: BuildEdges(docs)}).Backlinks()`.
 - Optional but recommended: test-only dependency `santhosh-tekuri/jsonschema/v6`
-  validates each marshaled `Backlinks` against `docs/backlinks.schema.json`
-  (read with a package-relative path), so the schema file cannot drift.
+  validates each marshaled `Backlinks` against `docs/backlinks.schema.json`,
+  so the schema file cannot drift.
 
 ### Docs
 

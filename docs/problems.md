@@ -77,4 +77,4 @@ Note that `Check` takes `Options`, which means `Shared: true` narrows the scan
 excluded and their problems go unreported. To check the whole vault, leave
 `Shared` off.
 
-Back to the [README](../README.md).
+Back to the [README](../libs/markdown-indexer/README.md).

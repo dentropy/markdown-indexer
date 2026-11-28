@@ -20,4 +20,4 @@ likewise not a CID. Assets are only hashed when `Options.HashAssets` is set.
 The same addresses show up as keys and fields when the index leaves this package
 as JSON; the shapes are in [JSON schema](json-schema.md).
 
-Back to the [README](../README.md).
+Back to the [README](../libs/markdown-indexer/README.md).

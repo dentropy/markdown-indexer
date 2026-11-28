@@ -180,4 +180,4 @@ fmt.Println(doc.FrontMatter()["title"])
 matter. `Parse` reads the file's modification time from the `time.Time` you pass
 and stores it as `ModifiedUnix`.
 
-Back to the [README](../README.md).
+Back to the [README](../libs/markdown-indexer/README.md).

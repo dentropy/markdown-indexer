@@ -50,7 +50,7 @@ backlinks := idx.Backlinks() // map[target UUID]Backlinks, derived on demand
 
 Backlinks are the resolved body `INTERNAL` edges arriving at a document. They
 are computed from the graph, not stored, and every document with a UUID gets an
-entry, empty when nothing links to it. See [Usage](docs/usage.md#backlinks).
+entry, empty when nothing links to it. See [Usage](../../docs/usage.md#backlinks).
 
 ```go
 manifest := idx.Manifest() // Manifest{Documents: []ManifestEntry{{Title, UUID, Path}, ...}}
@@ -60,8 +60,8 @@ A manifest is the vault's file directory in one value: every document with a
 UUID, ordered by path, carrying only its title, UUID, and path. It is what you
 publish when a consumer needs to turn an identifier into a readable name and
 location without loading the full index. See
-[JSON schema](docs/json-schema.md#json-schema) and
-[`directory.schema.json`](docs/directory.schema.json).
+[JSON schema](../../docs/json-schema.md#json-schema) and
+[`directory.schema.json`](../../docs/directory.schema.json).
 
 ```go
 idx, err := markdownindexer.Scan("./notes", markdownindexer.Options{HashAssets: true})
@@ -86,11 +86,11 @@ Also absent: writing. Every entry point here only reads.
 
 | Document                            | What it covers                                                              |
 | ----------------------------------- | ---------------------------------------------------------------------------- |
-| [Vocabulary](docs/vocabulary.md)    | Vault, document, edge, index, problem — the terms the API uses               |
-| [Usage](docs/usage.md)              | Scanning a vault, narrowing the index, indexing a single document            |
-| [Problems](docs/problems.md)        | Broken files, duplicate UUIDs, and checking a vault                          |
-| [Content addressing](docs/content-addressing.md) | How front matter and edges get their CIDs                           |
-| [JSON schema](docs/json-schema.md)  | The JSON shapes of documents, wikilinks, backlinks, the directory, assets, and articles |
+| [Vocabulary](../../docs/vocabulary.md)    | Vault, document, edge, index, problem — the terms the API uses               |
+| [Usage](../../docs/usage.md)              | Scanning a vault, narrowing the index, indexing a single document            |
+| [Problems](../../docs/problems.md)        | Broken files, duplicate UUIDs, and checking a vault                          |
+| [Content addressing](../../docs/content-addressing.md) | How front matter and edges get their CIDs                           |
+| [JSON schema](../../docs/json-schema.md)  | The JSON shapes of documents, wikilinks, backlinks, the directory, assets, and articles |
 
 ## Development
 
