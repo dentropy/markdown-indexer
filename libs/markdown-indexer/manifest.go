@@ -22,7 +22,7 @@ type ManifestEntry struct {
 
 // Manifest is the single-file directory of a vault: every document listed by
 // title, UUID, and path, ordered by path. It is what
-// manifest.schema.json describes.
+// directory.schema.json describes.
 //
 // A manifest is derived, never stored. It is separate from the document index
 // because it drops the bodies, front matter, and content addresses: a consumer

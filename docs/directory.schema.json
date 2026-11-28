@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "markdown-indexer manifest",
-  "description": "The vault manifest: one entry per identified document, listing its title, UUID, and path. It is a single JSON file describing where every document lives, without the document bodies, front matter, or content addresses of the full index. Documents with no UUID are omitted, and entries are ordered by path.",
+  "title": "markdown-indexer directory",
+  "description": "The vault directory (directory.json): one entry per identified document, listing its title, UUID, and path. It is a single JSON file describing where every document lives, without the document bodies, front matter, or content addresses of the full index. Documents with no UUID are omitted, and entries are ordered by path.",
   "type": "object",
   "required": [
     "documents"
@@ -18,7 +18,7 @@
   },
   "$defs": {
     "entry": {
-      "title": "markdown-indexer manifest entry",
+      "title": "markdown-indexer directory entry",
       "description": "One document, reduced to the three fields needed to find it: title, UUID, and path.",
       "type": "object",
       "required": [

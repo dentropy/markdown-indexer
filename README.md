@@ -68,7 +68,7 @@ changed, err := markdowntools.InitFrontMatter(idx, "./notes", "uuid", nil)
 
 Backlinks are the resolved body wikilinks arriving at a document. The indexer
 derives them; the tools publish one file per document, matching
-[`backlinks.schema.json`](libs/markdown-indexer/docs/backlinks.schema.json).
+[`backlinks.schema.json`](docs/backlinks.schema.json).
 
 ```go
 backlinks := idx.Backlinks()
@@ -103,7 +103,7 @@ mkdir -p site
 markdown-tools-cli -dir ./notes -manifest -out site/manifest.json
 ```
 
-Shape: [`manifest.schema.json`](libs/markdown-indexer/docs/manifest.schema.json).
+Shape: [`directory.schema.json`](docs/directory.schema.json).
 
 ## Hash assets
 

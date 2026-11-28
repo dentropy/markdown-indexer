@@ -32,13 +32,13 @@ markdown-tools-cli -dir <vault> -site-dir <site>
 
 A frontend reads `<site>` over HTTP (or from disk) and renders it. It does not read the vault, and it does not need the Go source. The normative file shapes are also in:
 
-- [`libs/markdown-indexer/docs/manifest.schema.json`](../libs/markdown-indexer/docs/manifest.schema.json)
-- [`libs/markdown-indexer/docs/articles.schema.json`](../libs/markdown-indexer/docs/articles.schema.json)
-- [`libs/markdown-indexer/docs/backlinks.schema.json`](../libs/markdown-indexer/docs/backlinks.schema.json)
+- [`directory.schema.json`](directory.schema.json)
+- [`articles.schema.json`](articles.schema.json)
+- [`backlinks.schema.json`](backlinks.schema.json)
 
 Front matter objects are open JSON. There is no schema for a single asset byte file. The asset *index* schema (`assets.schema.json`) describes a different CLI mode (`-assets`). That index is not written into `-site-dir`.
 
-The layout decision is recorded in [ADR 0006](../libs/markdown-indexer/docs/adr/0006-static-site-layout.md). This document is the rendering contract that follows from it.
+The layout decision is recorded in [ADR 0006](adr/0006-static-site-layout.md). This document is the rendering contract that follows from it.
 
 ## What the tree is
 

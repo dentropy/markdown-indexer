@@ -133,7 +133,7 @@ written, removed, err := markdowntools.WriteBacklinks(
 ```
 
 One file per document, named `<document_id>.json`, matching
-[`backlinks.schema.json`](../markdown-indexer/docs/backlinks.schema.json). The
+[`backlinks.schema.json`](../../docs/backlinks.schema.json). The
 map key is authoritative: it is both the file name and the `document_id` in the
 file, and a nil slice becomes `"backlinks": []`.
 
