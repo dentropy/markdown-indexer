@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func TestRepairFrontMatterData(t *testing.T) {
@@ -171,6 +173,179 @@ func TestRepairFrontMatterData(t *testing.T) {
 				t.Errorf("fields = %v, want %v", fields, c.fields)
 			}
 		})
+	}
+}
+
+func TestRepairFrontMatterDataGitConflictMarker(t *testing.T) {
+	in := "---\n<<<<<<< HEAD\nuuid: ca9005ee-829b-4f8f-8f9a-9acb063fff4f\nshare: false\n---\n"
+	got, _, _, err := repairFrontMatterData([]byte(in))
+	if err == nil {
+		t.Fatalf("quoting should leave a conflict marker unparsed, got %q", got)
+	}
+	if got != nil {
+		t.Errorf("a failed repair must not return output, got %q", got)
+	}
+}
+
+func TestResetBrokenFrontMatter(t *testing.T) {
+	const id = "11111111-1111-4111-8111-111111111111"
+	body := "\nBody stays.\n"
+	in := "---\n<<<<<<< HEAD\nuuid: ca9005ee-829b-4f8f-8f9a-9acb063fff4f\nshare: false\n---" + body
+	want := "---\nid: " + id + "\nshare: false\n---" + body
+
+	got, ok, err := resetBrokenFrontMatter([]byte(in), "id", id)
+	if err != nil {
+		t.Fatalf("resetBrokenFrontMatter: %v", err)
+	}
+	if !ok {
+		t.Fatal("ok = false, want true")
+	}
+	if string(got) != want {
+		t.Errorf("resetBrokenFrontMatter =\n%q\nwant\n%q", got, want)
+	}
+
+	crlf := "---\r\n<<<<<<< HEAD\r\nuuid: old\r\n---\r\n\r\nBody.\r\n"
+	got, ok, err = resetBrokenFrontMatter([]byte(crlf), "uuid", id)
+	if err != nil || !ok {
+		t.Fatalf("crlf reset: ok=%v err=%v", ok, err)
+	}
+	wantCRLF := "---\r\nuuid: " + id + "\r\nshare: false\r\n---\r\n\r\nBody.\r\n"
+	if string(got) != wantCRLF {
+		t.Errorf("crlf reset =\n%q\nwant\n%q", got, wantCRLF)
+	}
+
+	valid := []byte("---\nuuid: keep\nshare: true\n---\n\nBody.\n")
+	got, ok, err = resetBrokenFrontMatter(valid, "uuid", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok || string(got) != string(valid) {
+		t.Errorf("valid front matter must be left alone: ok=%v %q", ok, got)
+	}
+
+	plain := []byte("No front matter.\n")
+	got, ok, err = resetBrokenFrontMatter(plain, "uuid", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok || string(got) != string(plain) {
+		t.Errorf("a file with no front matter must be left alone: ok=%v %q", ok, got)
+	}
+
+	if _, _, err := resetBrokenFrontMatter([]byte("---\n<<<<<<< HEAD\n"), "uuid", id); err == nil {
+		t.Fatal("an unterminated block must be an error")
+	}
+}
+
+func TestRepairFrontMatterReplaceBroken(t *testing.T) {
+	dir := t.TempDir()
+	conflict := "---\n<<<<<<< HEAD\nuuid: ca9005ee-829b-4f8f-8f9a-9acb063fff4f\nshare: false\n---\n\nBody stays.\n"
+	quotable := "---\ntitle: A: B\nshare: true\n---\n\nQuoted body.\n"
+	open := "---\n<<<<<<< HEAD\ntitle: never closed\n"
+	writeMD(t, dir, "conflict.md", conflict)
+	writeMD(t, dir, "quotable.md", quotable)
+	writeMD(t, dir, "open.md", open)
+	writeMD(t, dir, "notes/skip.md", conflict)
+
+	planned, err := RepairFrontMatter(dir, RepairOptions{ReplaceBroken: true, Pattern: "*.md"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(planned.Fixes) != 2 {
+		t.Fatalf("planned fixes = %+v, want conflict.md and quotable.md", planned.Fixes)
+	}
+	byPath := map[string]FrontMatterFix{}
+	for _, fix := range planned.Fixes {
+		byPath[fix.Path] = fix
+	}
+	if !byPath["conflict.md"].Replaced || len(byPath["conflict.md"].Fields) != 0 {
+		t.Errorf("conflict.md = %+v, want a replacement with no quoted fields", byPath["conflict.md"])
+	}
+	if byPath["quotable.md"].Replaced || strings.Join(byPath["quotable.md"].Fields, ",") != "title" {
+		t.Errorf("quotable.md = %+v, want title quoted in place", byPath["quotable.md"])
+	}
+	if len(planned.Unrepairable) != 1 || planned.Unrepairable[0].Path != "open.md" {
+		t.Fatalf("unrepairable = %+v, want open.md", planned.Unrepairable)
+	}
+	for _, name := range []string{"conflict.md", "quotable.md", "open.md"} {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		original := conflict
+		switch name {
+		case "quotable.md":
+			original = quotable
+		case "open.md":
+			original = open
+		}
+		if string(data) != original {
+			t.Errorf("a planning pass must not write %s: %q", name, data)
+		}
+	}
+
+	applied, err := RepairFrontMatter(dir, RepairOptions{ReplaceBroken: true, Pattern: "*.md", Apply: true})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(applied.Fixes) != 2 {
+		t.Fatalf("applied fixes = %+v, want two files", applied.Fixes)
+	}
+
+	doc, raw := readDoc(t, dir, "conflict.md", "uuid")
+	if _, err := uuid.Parse(doc.ID); err != nil {
+		t.Errorf("uuid = %q, want a new uuid: %v", doc.ID, err)
+	}
+	if doc.ID == "ca9005ee-829b-4f8f-8f9a-9acb063fff4f" {
+		t.Errorf("uuid must be replaced, still %s", doc.ID)
+	}
+	if share, ok := doc.FrontMatter()["share"].(bool); !ok || share {
+		t.Errorf("share = %#v, want false: %s", doc.FrontMatter()["share"], raw)
+	}
+	if len(doc.FrontMatter()) != 2 {
+		t.Errorf("front matter = %#v, want only uuid and share", doc.FrontMatter())
+	}
+	if strings.Contains(raw, "<<<<<<<") || strings.Contains(raw, "ca9005ee") {
+		t.Errorf("old front matter should be gone: %s", raw)
+	}
+	if !strings.Contains(raw, "Body stays.") {
+		t.Errorf("body was modified: %s", raw)
+	}
+	if !strings.Contains(raw, "share: false") {
+		t.Errorf("share: false was not written: %s", raw)
+	}
+
+	quoted, err := os.ReadFile(filepath.Join(dir, "quotable.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(quoted), `title: "A: B"`) || !strings.Contains(string(quoted), "Quoted body.") {
+		t.Errorf("quotable.md should be quoted, not replaced: %s", quoted)
+	}
+	untouched, err := os.ReadFile(filepath.Join(dir, "open.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(untouched) != open {
+		t.Errorf("open.md must be left untouched: %s", untouched)
+	}
+	skipped, err := os.ReadFile(filepath.Join(dir, "notes/skip.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(skipped) != conflict {
+		t.Errorf("notes/skip.md is outside the pattern and must be untouched: %s", skipped)
+	}
+
+	again, err := RepairFrontMatter(dir, RepairOptions{ReplaceBroken: true, Pattern: "*.md"})
+	if err != nil {
+		t.Fatalf("unexpected error on second pass: %v", err)
+	}
+	if len(again.Fixes) != 0 {
+		t.Errorf("replacement is not idempotent: %+v", again.Fixes)
+	}
+	if len(again.Unrepairable) != 1 || again.Unrepairable[0].Path != "open.md" {
+		t.Errorf("open.md should stay unrepairable: %+v", again.Unrepairable)
 	}
 }
 

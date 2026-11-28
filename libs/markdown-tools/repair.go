@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/dentropy/markdown-indexer/libs/markdown-indexer"
+	"github.com/google/uuid"
 	"gopkg.in/yaml.v3"
 )
 
@@ -21,13 +22,26 @@ type RepairOptions struct {
 	// Apply writes each repaired front matter back to disk. When false,
 	// RepairFrontMatter only reports the files it would change.
 	Apply bool
+
+	// ReplaceBroken replaces a closed front matter block that still does not
+	// parse after quoting. The block is discarded and rewritten as a fresh
+	// ID under IDKey plus share: false. The body and the --- delimiters stay.
+	// An unterminated block is still reported and left untouched.
+	ReplaceBroken bool
+
+	// IDKey is the front matter key used when ReplaceBroken mints an ID.
+	// It defaults to markdownindexer.DefaultIDKey.
+	IDKey string
 }
 
-// FrontMatterFix is one document that RepairFrontMatter quoted: the keys whose
-// values were rewritten, in document order.
+// FrontMatterFix is one document that RepairFrontMatter changed. Fields are
+// the keys whose values were rewritten, in document order. Replaced is set
+// when the whole block was discarded and rewritten with a fresh ID and
+// share: false; Fields is then empty.
 type FrontMatterFix struct {
-	Path   string
-	Fields []string
+	Path     string
+	Fields   []string
+	Replaced bool
 }
 
 // FrontMatterProblem is one document RepairFrontMatter could not repair,
@@ -52,6 +66,10 @@ type RepairResult struct {
 // matter fails to parse. A file is only rewritten when the whole front matter
 // block parses afterwards; anything still broken is reported in Unrepairable
 // and left untouched. Bodies and front matter delimiters are never modified.
+//
+// When RepairOptions.ReplaceBroken is set, a closed block that still does not
+// parse is discarded and replaced with a fresh ID and share: false. An
+// unterminated block is still left untouched.
 //
 // Unlike the index-based writers, this one walks the vault directly: a file
 // whose front matter does not parse never reaches an index, so it is invisible
@@ -86,7 +104,28 @@ func RepairFrontMatter(dir string, opts RepairOptions) (RepairResult, error) {
 		}
 		out, fields, changed, err := repairFrontMatterData(data)
 		if err != nil {
-			result.Unrepairable = append(result.Unrepairable, FrontMatterProblem{Path: name, Err: err})
+			if !opts.ReplaceBroken {
+				result.Unrepairable = append(result.Unrepairable, FrontMatterProblem{Path: name, Err: err})
+				return nil
+			}
+			idKey := opts.IDKey
+			if idKey == "" {
+				idKey = markdownindexer.DefaultIDKey
+			}
+			replaced, ok, resetErr := resetBrokenFrontMatter(data, idKey, uuid.New().String())
+			if resetErr != nil || !ok {
+				if resetErr == nil {
+					resetErr = err
+				}
+				result.Unrepairable = append(result.Unrepairable, FrontMatterProblem{Path: name, Err: resetErr})
+				return nil
+			}
+			if opts.Apply {
+				if err := os.WriteFile(p, replaced, 0o644); err != nil {
+					return fmt.Errorf("write %s: %w", name, err)
+				}
+			}
+			result.Fixes = append(result.Fixes, FrontMatterFix{Path: name, Replaced: true})
 			return nil
 		}
 		if !changed {
@@ -106,6 +145,44 @@ func RepairFrontMatter(dir string, opts RepairOptions) (RepairResult, error) {
 	sort.Slice(result.Fixes, func(i, j int) bool { return result.Fixes[i].Path < result.Fixes[j].Path })
 	sort.Slice(result.Unrepairable, func(i, j int) bool { return result.Unrepairable[i].Path < result.Unrepairable[j].Path })
 	return result, nil
+}
+
+// resetBrokenFrontMatter replaces a closed front matter block that does not
+// parse with idKey, id, and share: false. ok is false when the file has no
+// front matter or the block already parses. An opened block with no closing
+// --- is an error, and the caller must leave the file untouched.
+func resetBrokenFrontMatter(data []byte, idKey, id string) ([]byte, bool, error) {
+	start, end, ok, err := frontMatterBounds(data)
+	if err != nil {
+		return nil, false, err
+	}
+	if !ok {
+		return data, false, nil
+	}
+	lines := strings.Split(string(data[start:end]), "\n")
+	if len(lines) == 0 {
+		return data, false, nil
+	}
+	content, closing := lines[:len(lines)-1], lines[len(lines)-1]
+	var parsed map[string]any
+	if yaml.Unmarshal([]byte(strings.Join(content, "\n")), &parsed) == nil {
+		return data, false, nil
+	}
+
+	// A CRLF block splits into lines that still end in CR. Put that CR back on
+	// each new line and on the closing delimiter so the following LF, which
+	// lives past end, still completes a CRLF.
+	suffix := ""
+	if strings.HasSuffix(closing, "\r") || strings.Contains(string(data[start:end]), "\r\n") {
+		suffix = "\r"
+		closing = strings.TrimSuffix(closing, "\r")
+	}
+	block := idKey + ": " + id + suffix + "\n" + "share: false" + suffix + "\n" + closing + suffix
+	out := make([]byte, 0, len(data)+len(block))
+	out = append(out, data[:start]...)
+	out = append(out, block...)
+	out = append(out, data[end:]...)
+	return out, true, nil
 }
 
 // repairFrontMatterData quotes the offending plain scalars in one document and

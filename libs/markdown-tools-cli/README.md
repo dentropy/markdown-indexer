@@ -120,7 +120,7 @@ export VAULT_DIR=`~/Vault`
 | `-initfrontmatter` | `false` | Add missing `uuid` and `share` keys. Existing values stay. Missing `share` defaults to `false`; `-share=true` fills only missing keys |
 | `-setshare`  | `false`    | Set `share` on every matched document under `-dir` and add missing UUIDs. Requires `-share=true` or `-share=false` |
 | `-share`     | *(unset)*  | `true` or `false`. With `-setshare`, written on every document. With `-initfrontmatter`, used only when `share` is missing |
-| `-force`/`-F`| `false`    | Skip documents with broken front matter instead of aborting    |
+| `-force`/`-F`| `false`    | Skip documents with broken front matter instead of aborting. With `-fix-frontmatter`, replace a block that still does not parse with a new uuid and `share: false` |
 | `-quiet`/`-q`| `false`    | Print only the JSON, with no progress notices on stderr        |
 | `-memusage`  | `false`    | Print an estimate of the memory the document slice occupies    |
 
@@ -451,6 +451,12 @@ skipping vault/broken-frontmatter.md: parse front matter: yaml: line 1: did not 
 
 `-force` also covers the output phase itself: a document that fails to serialize
 is dropped and logged rather than aborting, so the JSON stays valid.
+
+With `-fix-frontmatter`, `-force` does more than skip. A closed front matter
+block that quoting cannot repair is deleted and rewritten as a new uuid and
+`share: false`. The body stays. The command still prompts before it writes.
+`-force` without `-fix-frontmatter` does not modify files. A block with no
+closing `---` is still left untouched.
 
 ## Piping the JSON
 

@@ -144,6 +144,19 @@ echo y | ./markdown-tools-cli -dir /tmp/quote-scratch -fix-frontmatter
 Expect `title: "Telegraf: metrics collector"` on disk and `vault check: ok`.
 A second run should print `nothing to fix` and leave the bytes alone.
 
+A closed block that quoting cannot repair, such as a leftover `<<<<<<< HEAD`
+line, stays broken unless `-F` is also set. `-F` then replaces that whole
+block with a new uuid and `share: false`, after the same prompt. The body
+stays. Declining the prompt writes nothing. `-F` without `-fix-frontmatter`
+still only skips the file.
+
+``` bash
+mkdir -p /tmp/reset-scratch
+printf '%s\n' '---' '<<<<<<< HEAD' 'uuid: ca9005ee-829b-4f8f-8f9a-9acb063fff4f' 'share: false' '---' '' 'Body stays.' > /tmp/reset-scratch/conflict.md
+echo y | ./markdown-tools-cli -dir /tmp/reset-scratch -fix-frontmatter -F -include-unshared
+./markdown-tools-cli -dir /tmp/reset-scratch -validate
+```
+
 #### Writing front matter
 
 Both write modes modify files in place, so use a scratch copy. `-initfrontmatter`

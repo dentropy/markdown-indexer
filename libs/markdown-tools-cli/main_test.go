@@ -544,6 +544,140 @@ func TestFixFrontMatterUnclosedTagQuote(t *testing.T) {
 	}
 }
 
+func TestFixFrontMatterForceReplacesConflict(t *testing.T) {
+	dir := t.TempDir()
+	conflict := "---\n<<<<<<< HEAD\nuuid: ca9005ee-829b-4f8f-8f9a-9acb063fff4f\nshare: false\n---\n\nBody stays.\n"
+	writeTestMD(t, dir, "conflict.md", conflict)
+	writeTestMD(t, dir, "fine.md", "---\ntitle: Fine\nuuid: 22222222-2222-4222-8222-222222222222\nshare: true\n---\n\nOk.\n")
+
+	var stdout, stderr strings.Builder
+	err := runWith([]string{"-dir", dir, "-fix-frontmatter", "-F", "-include-unshared"}, &stdout, &stderr, strings.NewReader("y\n"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "conflict.md") || !strings.Contains(stderr.String(), "share: false") {
+		t.Errorf("stderr should list the replacement before the prompt: %s", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "replaced front matter: conflict.md") {
+		t.Errorf("stderr should report the replacement: %s", stderr.String())
+	}
+
+	doc, raw := parseTestDoc(t, dir, "conflict.md", "uuid")
+	if doc.ID == "" || doc.ID == "ca9005ee-829b-4f8f-8f9a-9acb063fff4f" {
+		t.Errorf("uuid = %q, want a new uuid", doc.ID)
+	}
+	if share, ok := doc.FrontMatter()["share"].(bool); !ok || share {
+		t.Errorf("share = %#v, want false: %s", doc.FrontMatter()["share"], raw)
+	}
+	if strings.Contains(raw, "<<<<<<<") || !strings.Contains(raw, "Body stays.") {
+		t.Errorf("front matter should be replaced and the body kept: %s", raw)
+	}
+
+	var docs map[string]markdownindexer.Document
+	if json.Unmarshal([]byte(stdout.String()), &docs) != nil {
+		t.Fatalf("stdout should be a valid index: %s", stdout.String())
+	}
+	if _, ok := docs[doc.ID]; !ok {
+		t.Fatalf("replaced document should be keyed by its new uuid: %s", stdout.String())
+	}
+	if _, ok := docs["22222222-2222-4222-8222-222222222222"]; !ok {
+		t.Errorf("the healthy document should still be indexed: %s", stdout.String())
+	}
+}
+
+func TestFixFrontMatterObsidianBackendConflict(t *testing.T) {
+	const name = "CGFS Obsidian Backend 001.md"
+	src, err := os.ReadFile(filepath.Join("testdata", "fix-frontmatter", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	writeTestMD(t, dir, name, string(src))
+	var stdout, stderr strings.Builder
+	err = runWith([]string{"-dir", dir, "-fix-frontmatter", "-include-unshared"}, &stdout, &stderr, strings.NewReader("y\n"))
+	if err == nil {
+		t.Fatal("quoting should not repair a git conflict that spans the front matter")
+	}
+	if !strings.Contains(stderr.String(), "could not repair "+name) {
+		t.Errorf("stderr should report the unrepairable file: %s", stderr.String())
+	}
+	got, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(src) {
+		t.Errorf("-fix-frontmatter without -F must leave the note untouched")
+	}
+
+	dir = t.TempDir()
+	writeTestMD(t, dir, name, string(src))
+	stdout.Reset()
+	stderr.Reset()
+	err = runWith([]string{"-dir", dir, "-fix-frontmatter", "-F", "-include-unshared"}, &stdout, &stderr, strings.NewReader("y\n"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "replaced front matter: "+name) {
+		t.Errorf("stderr should report the replacement: %s", stderr.String())
+	}
+
+	doc, raw := parseTestDoc(t, dir, name, "uuid")
+	if doc.ID == "" || doc.ID == "48813a03-0692-4ad1-b2d9-3586139f6889" || doc.ID == "7c070e5f-8ac2-4a88-a132-1a7f9957cd7a" {
+		t.Errorf("uuid = %q, want a new uuid", doc.ID)
+	}
+	if share, ok := doc.FrontMatter()["share"].(bool); !ok || share {
+		t.Errorf("share = %#v, want false", doc.FrontMatter()["share"])
+	}
+	if len(doc.FrontMatter()) != 2 {
+		t.Errorf("front matter = %#v, want only uuid and share", doc.FrontMatter())
+	}
+	if strings.Contains(raw, "<<<<<<<") {
+		t.Errorf("the opening conflict marker should be gone: %s", raw)
+	}
+	for _, keep := range []string{
+		"=======\nuuid: 7c070e5f-8ac2-4a88-a132-1a7f9957cd7a\nshare: false\n---\n>>>>>>> 5e37574f (Okay?)",
+		"CREATE THIS PROJECT FROM SCRATCH IN THIS FOLDER.",
+	} {
+		if !strings.Contains(raw, keep) {
+			t.Errorf("body lost %q:\n%s", keep, raw)
+		}
+	}
+
+	var docs map[string]markdownindexer.Document
+	if json.Unmarshal([]byte(stdout.String()), &docs) != nil {
+		t.Fatalf("stdout should be a valid index: %s", stdout.String())
+	}
+	if docs[doc.ID].RelativePath != name {
+		t.Errorf("index should key the note by its new uuid: %s", stdout.String())
+	}
+	if !strings.Contains(docs[doc.ID].RawMarkdown, "=======") {
+		t.Errorf("the other side of the conflict should remain in the body: %s", docs[doc.ID].RawMarkdown)
+	}
+}
+
+func TestFixFrontMatterForceAborts(t *testing.T) {
+	dir := t.TempDir()
+	conflict := "---\n<<<<<<< HEAD\nuuid: ca9005ee-829b-4f8f-8f9a-9acb063fff4f\nshare: false\n---\n\nBody stays.\n"
+	writeTestMD(t, dir, "conflict.md", conflict)
+
+	var stdout, stderr strings.Builder
+	err := runWith([]string{"-dir", dir, "-fix-frontmatter", "-force"}, &stdout, &stderr, strings.NewReader("n\n"))
+	if err == nil {
+		t.Fatal("want error when the user declines")
+	}
+	if !strings.Contains(err.Error(), "aborted") {
+		t.Errorf("error should mention the abort, got: %s", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "conflict.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != conflict {
+		t.Errorf("conflict.md must be unchanged after abort: %q", data)
+	}
+}
+
 func TestFixFrontMatterAborts(t *testing.T) {
 	dir := t.TempDir()
 	broken := "---\ntitle: A: B\nshare: true\n---\n\nBody.\n"
@@ -686,6 +820,13 @@ func TestRunWithForceDocumentJSON(t *testing.T) {
 	}
 	if got := docs["11111111-1111-1111-1111-111111111111"]; got.RelativePath != "good.md" {
 		t.Errorf("force output should be keyed by the document UUID, got %+v", got)
+	}
+	broken, err := os.ReadFile(filepath.Join(dir, "broken.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(broken) != "---\ntitle: [unclosed\n---\n\nBroken.\n" {
+		t.Errorf("-force without -fix-frontmatter must leave the broken file untouched: %s", broken)
 	}
 }
 

@@ -113,6 +113,12 @@ block parses afterwards; anything still broken is returned in `Unrepairable` and
 left byte-for-byte untouched. With `Apply` false the same result is reported
 without writing, which is how the CLI builds its confirmation prompt.
 
+Pass `ReplaceBroken` to discard a closed block that still does not parse and
+write a fresh ID plus `share: false` in its place. The body and the `---`
+delimiters stay. An unterminated block is still left untouched. The CLI does
+this when `-fix-frontmatter` is combined with `-force` (or `-F`). `-force`
+alone still only skips a broken file on scan.
+
 This is the write behind the CLI's `-fix-frontmatter` flag.
 
 ### Publish backlinks

@@ -321,7 +321,7 @@ func parseFlags(args []string, output io.Writer) (options, error) {
 	fs.StringVar(&opts.idKey, "idkey", "uuid", "YAML front matter key holding the document UUID")
 	fs.BoolVar(&opts.checkDup, "check-duplicates", false, "report documents that share the same UUID")
 	fs.BoolVar(&opts.stripDup, "fix-duplicates", false, "replace the UUID of every document with a duplicate UUID with a fresh one, keeping the rest of its front matter (prompts for confirmation)")
-	fs.BoolVar(&opts.fixFrontMatter, "fix-frontmatter", false, "quote plain YAML scalars that contain a colon-space and close unbalanced quotes in flow sequences so the front matter parses (prompts for confirmation)")
+	fs.BoolVar(&opts.fixFrontMatter, "fix-frontmatter", false, "quote plain YAML scalars that contain a colon-space and close unbalanced quotes in flow sequences so the front matter parses; with -force, replace a block that still does not parse with a new uuid and share: false (prompts for confirmation)")
 	fs.BoolVar(&opts.initFrontMatter, "initfrontmatter", false, "add missing uuid and share front matter to every matched document (share defaults to false)")
 	fs.BoolVar(&opts.setShare, "setshare", false, "set share on every matched document and add a uuid where one is missing; requires -share")
 	fs.StringVar(&opts.share, "share", "", "share value for -initfrontmatter and -setshare (true or false)")
@@ -335,7 +335,7 @@ func parseFlags(args []string, output io.Writer) (options, error) {
 	fs.StringVar(&opts.siteDir, "site-dir", "", "publish articles, frontmatter, assets, directory.json, and backlinks into this directory")
 	fs.StringVar(&opts.id, "id", "", "with -backlinks, output only this document's backlinks file")
 	fs.BoolVar(&opts.prune, "prune", true, "with -backlinks-dir, -assets-dir, or -site-dir, remove files that no longer belong")
-	fs.BoolVar(&opts.force, "force", false, "skip documents with broken front matter and index the rest instead of aborting")
+	fs.BoolVar(&opts.force, "force", false, "skip documents with broken front matter and index the rest instead of aborting; with -fix-frontmatter, replace that front matter with a new uuid and share: false")
 	fs.BoolVar(&opts.force, "F", false, "shorthand for -force")
 	fs.BoolVar(&opts.quiet, "quiet", false, "print only the JSON, suppressing progress notices on stderr")
 	fs.BoolVar(&opts.quiet, "q", false, "shorthand for -quiet")
@@ -541,26 +541,52 @@ func documentsWithDuplicateID(dups []string, docs []markdownindexer.Document) []
 // repairBrokenFrontMatter quotes plain YAML scalars that contain a colon
 // followed by a space, the usual reason a vault's front matter fails to parse.
 // It walks the files directly, lists what it would change, asks for
-// confirmation, and then rewrites. Files it cannot repair are reported and
-// left untouched; Scan still sees them afterwards.
+// confirmation, and then rewrites. With -force, a closed block that still
+// does not parse is replaced with a fresh ID and share: false. Files it
+// cannot repair are reported and left untouched; Scan still sees them afterwards.
 func repairBrokenFrontMatter(opts options, stdin io.Reader, stderr io.Writer) error {
-	planned, err := markdowntools.RepairFrontMatter(opts.dir, markdowntools.RepairOptions{Pattern: opts.pattern})
+	repairOpts := markdowntools.RepairOptions{
+		Pattern:       opts.pattern,
+		ReplaceBroken: opts.force,
+		IDKey:         opts.idKey,
+	}
+	planned, err := markdowntools.RepairFrontMatter(opts.dir, repairOpts)
 	if err != nil {
 		return err
 	}
 	for _, p := range planned.Unrepairable {
 		fmt.Fprintf(stderr, "could not repair %s: %v\n", p.Path, p.Err)
 	}
-	if len(planned.Fixes) == 0 {
+	var quotes, resets []markdowntools.FrontMatterFix
+	for _, f := range planned.Fixes {
+		if f.Replaced {
+			resets = append(resets, f)
+		} else {
+			quotes = append(quotes, f)
+		}
+	}
+	if len(quotes) == 0 && len(resets) == 0 {
 		if len(planned.Unrepairable) == 0 {
 			fmt.Fprintln(stderr, "no repairable front matter found; nothing to fix")
 		}
 		return nil
 	}
 
-	fmt.Fprintf(stderr, "The following %d document(s) have invalid YAML scalars. Each one will be quoted in place:\n", len(planned.Fixes))
-	for _, f := range planned.Fixes {
-		fmt.Fprintf(stderr, "  %s (%s)\n", f.Path, strings.Join(f.Fields, ", "))
+	if len(quotes) > 0 {
+		fmt.Fprintf(stderr, "The following %d document(s) have invalid YAML scalars. Each one will be quoted in place:\n", len(quotes))
+		for _, f := range quotes {
+			fmt.Fprintf(stderr, "  %s (%s)\n", f.Path, strings.Join(f.Fields, ", "))
+		}
+	}
+	if len(resets) > 0 {
+		idKey := opts.idKey
+		if idKey == "" {
+			idKey = markdownindexer.DefaultIDKey
+		}
+		fmt.Fprintf(stderr, "The following %d document(s) have front matter that still does not parse. Each block will be replaced with a new %s and share: false:\n", len(resets), idKey)
+		for _, f := range resets {
+			fmt.Fprintf(stderr, "  %s\n", f.Path)
+		}
 	}
 	ok, err := promptConfirm(stderr, stdin)
 	if err != nil {
@@ -570,11 +596,16 @@ func repairBrokenFrontMatter(opts options, stdin io.Reader, stderr io.Writer) er
 		return errors.New("aborted by user; no files were modified")
 	}
 
-	applied, err := markdowntools.RepairFrontMatter(opts.dir, markdowntools.RepairOptions{Pattern: opts.pattern, Apply: true})
+	repairOpts.Apply = true
+	applied, err := markdowntools.RepairFrontMatter(opts.dir, repairOpts)
 	if err != nil {
 		return err
 	}
 	for _, f := range applied.Fixes {
+		if f.Replaced {
+			fmt.Fprintf(stderr, "replaced front matter: %s\n", f.Path)
+			continue
+		}
 		fmt.Fprintf(stderr, "quoted front matter: %s (%s)\n", f.Path, strings.Join(f.Fields, ", "))
 	}
 	return nil
