@@ -222,7 +222,10 @@ func WriteSite(docs []markdownindexer.Document, assets []markdownindexer.Asset, 
 	res.BacklinksWritten, res.BacklinksRemoved, err = WriteBacklinks(
 		markdownindexer.BuildBacklinks(docs),
 		filepath.Join(dir, "backlinks"),
-		BacklinksOptions{Prune: opts.Prune},
+		BacklinksOptions{
+			Prune:  opts.Prune,
+			Assets: markdownindexer.BuildAssetBacklinks(docs, assets),
+		},
 	)
 	return res, err
 }

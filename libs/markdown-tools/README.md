@@ -128,7 +128,10 @@ backlinks := idx.Backlinks() // or markdownindexer.BuildBacklinks(docs)
 written, removed, err := markdowntools.WriteBacklinks(
 	backlinks,
 	"./site/backlinks",
-	markdowntools.BacklinksOptions{Prune: true},
+	markdowntools.BacklinksOptions{
+		Prune:  true,
+		Assets: idx.AssetBacklinks(), // or markdownindexer.BuildAssetBacklinks(docs, assets)
+	},
 )
 ```
 
@@ -137,13 +140,21 @@ One file per document, named `<document_id>.json`, matching
 map key is authoritative: it is both the file name and the `document_id` in the
 file, and a nil slice becomes `"backlinks": []`.
 
+Pass `BacklinksOptions.Assets` from `idx.AssetBacklinks()` or
+`BuildAssetBacklinks(docs, assets)` to also write `<sha256>.json` in that
+directory, matching
+[`asset-backlinks.schema.json`](../../docs/asset-backlinks.schema.json). A hash
+is 64 lowercase hex characters. A key that is both a document id and a hash
+fails the call. `WriteSite` sets this itself.
+
 Writes are atomic and skipped when the bytes do not change, so a repeat run is
-cheap. With `Prune`, regular `*.json` files in the directory that do not belong
-to the set are removed after the writes; subdirectories, symlinks, and other
-files are left alone, and an empty set clears the directory. An ID that cannot
-be a single file name (a path separator, `..`, a control character) fails the
-call before anything is written: document IDs come from front matter, and one
-must not be able to steer the writer outside the directory.
+cheap. With `Prune`, regular `*.json` files in the directory whose stem is
+neither a document id nor an asset hash are removed after the writes;
+subdirectories, symlinks, and other files are left alone, and an empty set
+clears the directory. An ID that cannot be a single file name (a path
+separator, `..`, a control character) fails the call before anything is
+written: document IDs come from front matter, and one must not be able to
+steer the writer outside the directory.
 
 ## Byte-level editing
 

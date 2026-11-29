@@ -51,6 +51,7 @@ The layout decision is recorded in [ADR 0006](adr/0006-static-site-layout.md). T
   frontmatter/<frontmatter_cid>.json
   assets/<sha256><ext>
   backlinks/<uuid>.json
+  backlinks/<sha256>.json
 ```
 
 `<uuid>` is the document identity, read from front matter. `<frontmatter_cid>` is a CIDv1 (dag-json, sha2-256) of that front matter. `<sha256>` is 64 lowercase hex characters, the sha256 of the asset bytes. `<ext>` is the original file extension, including the dot, lowercased. A file with no extension is published as the bare hash, with no dot.
@@ -67,6 +68,8 @@ Treat `directory.json` as the catalog. Every published document is one object in
 2. `articles/<uuid>.json`, for the body and the front matter address.
 3. `frontmatter/<frontmatter_cid>.json`, for title and the rest of the metadata. The CID comes from the article. Cache this response forever: the filename is the content address, and a change produces a new CID and a new file.
 4. `backlinks/<uuid>.json`, for incoming links. The file exists for every published document. `backlinks` is `[]` when nothing links to it.
+
+For a published asset, `backlinks/<sha256>.json` lists the documents that reference that hash. The file exists only when at least one published document resolves to it. The same bytes with two extensions share that one file.
 
 Asset bytes are a fifth read, and only when the body (or the renderer) asks for one: `assets/<sha256><ext>`, taken from a markdown destination that starts with `assets/`. That URL is relative to `<site>/`, the directory that contains `directory.json`. It is not relative to `articles/`. Fetching `articles/assets/...` is wrong.
 
@@ -105,6 +108,7 @@ Documents are ordered by `relativePath`, byte-wise.
 | `articles/<uuid>.json` | One file. The greatest `relativePath` wins. |
 | `directory.json` | One entry per file. Both rows are kept, so a UUID can appear twice. |
 | `backlinks/<uuid>.json` | One file. Source and target identity use the greatest path, matching the article. |
+| `backlinks/<sha256>.json` | One file per referenced hash. Source identity uses the greatest path. Same bytes and two extensions share the file. |
 | `frontmatter/<cid>.json` | One file per distinct CID among every identified document, including a duplicate that lost the article slot. |
 
 The catalog a renderer should trust for "what can I open" is `directory.json`. The body for a UUID is the article file. If a UUID is listed twice, both rows share that one body. Orphan front matter files (a CID no article points at) can exist in that collision case. Load front matter through `article.frontmatter_cid`. Do not treat a directory listing of `frontmatter/` as the document list.
@@ -143,9 +147,9 @@ The published file name is `<sha256>` plus `path.Ext` of the original file name,
 
 ### Backlinks
 
-Backlinks are derived from the vault bodies. The asset rewrite changes only the article copy, so a resolved asset wikilink disappears from `raw_markdown` and still never becomes a backlink.
+Backlinks are derived from the vault bodies, not from the rewritten article. A resolved asset reference does not become a document backlink. It is published separately at `backlinks/<sha256>.json`.
 
-A backlink is a body `[[...]]` whose target resolved to another published document's UUID. The renderer does not recompute this. It reads `backlinks/<uuid>.json`.
+A document backlink is a body `[[...]]` whose target resolved to another published document's UUID. The renderer does not recompute this. It reads `backlinks/<uuid>.json`.
 
 Included:
 
@@ -166,6 +170,31 @@ The same link written twice in one document is one backlink. Two aliases to the 
 
 `from_name` is the source document's display title: front matter `title` when that value is a non-empty string after trimming, otherwise the source `name`.
 
+### Asset backlinks
+
+`backlinks/<sha256>.json` is the incoming links for one asset hash. `<sha256>` is the same 64 lowercase hex characters used in `assets/<sha256><ext>`. A renderer fetches it for a published asset. It does not recompute the links.
+
+The file is written only when a published document resolves a body reference to that hash. An unreferenced hash has no file. Two vault files with the same bytes share one JSON file even when their extensions differ and `assets/` holds both.
+
+Included:
+
+- A body embed `![[target]]` that is not a markdown embed, when the target resolves to an asset.
+- A body markdown image `![alt](destination)`, when the destination resolves to an asset.
+- A body wikilink `[[target]]` that did not resolve to a document and does resolve to an asset, including `[[manual.pdf]]`.
+
+The `label` in the file is the string `INTERNAL_ASSET`. `title` is the pipe alias, the image alt text, or the raw target when neither is present. `sha256` is the file stem. Entries use the same source fields and the same sort as a document backlink.
+
+Excluded:
+
+- A wikilink that resolved to a document UUID. That is a document backlink.
+- URL targets.
+- Markdown links without a leading `!`.
+- Ambiguous basenames and missing files.
+- Anything that occurs only in front matter.
+- A hash that is not 64 lowercase hex characters.
+
+The same raw target written twice in one document is one entry. Two aliases are two entries. Two different raw targets that resolve to one hash are two entries.
+
 ### Directory
 
 `directory.json` is `{"documents":[...]}`. Each entry is `title`, `uuid`, and `path`, in that order. `path` is `relativePath`. `title` is the same display title as `from_name`. Entries are sorted by `path`, then `uuid`, as raw bytes. The array is present and empty when nothing is published. It is never `null`.
@@ -176,7 +205,7 @@ Duplicate UUIDs stay as separate rows. `directory.json` describes the files that
 
 The writer creates `<site>/`, `articles/`, `frontmatter/`, `assets/`, and `backlinks/` even when a directory ends up empty. Each file is written by a temp file in the same directory followed by a rename, so a reader does not see a partial JSON file. A file whose bytes already match is left untouched.
 
-`-prune` defaults to true. It deletes regular files in `articles/`, `frontmatter/`, and `assets/` that are not part of this run, and it deletes regular `*.json` files in `backlinks/` whose stem is not a published UUID. It does not delete subdirectories, symlinks, or files that sit next to `directory.json`. `-prune=false` leaves stale files in place. A renderer should follow `directory.json` and the article CIDs, not a raw directory listing.
+`-prune` defaults to true. It deletes regular files in `articles/`, `frontmatter/`, and `assets/` that are not part of this run, and it deletes regular `*.json` files in `backlinks/` whose stem is neither a published UUID nor the hash of a referenced asset. It does not delete subdirectories, symlinks, or files that sit next to `directory.json`. `-prune=false` leaves stale files in place. A renderer should follow `directory.json` and the article CIDs, not a raw directory listing.
 
 ## File formats
 
@@ -276,6 +305,34 @@ A wikilink or path stored in a front matter string is still the vault text. It w
 | `label` | Always `INTERNAL`. |
 
 `backlinks` is always an array.
+
+### `backlinks/<sha256>.json`
+
+```json
+{
+  "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "backlinks": [
+    {
+      "from_document_id": "223e4567-e89b-12d3-a456-426614174000",
+      "from_name": "Other Note",
+      "from_relative_path": "notes/other.md",
+      "title": "the pic",
+      "label": "INTERNAL_ASSET"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `sha256` | Hex sha256 of the asset bytes. Same as the file stem and as the hash in `assets/<sha256><ext>`. |
+| `from_document_id` | Source UUID. Open `articles/<from_document_id>.json`. |
+| `from_name` | Source display title. |
+| `from_relative_path` | Source vault path. |
+| `title` | The link text the author wrote: pipe alias or image alt text, otherwise the raw target. |
+| `label` | Always `INTERNAL_ASSET`. |
+
+`backlinks` is always an array, and it is never empty: a hash with no references has no file. The same bytes published as two extensions share this file.
 
 ### `assets/<sha256><ext>`
 
@@ -397,7 +454,7 @@ Serve `<site>` as static files. JSON responses should use `application/json`. As
 
 If the frontend's origin differs from the site's origin, the site host must send `Access-Control-Allow-Origin`. The publisher does not write that header.
 
-A complete published document always has `articles/<uuid>.json` and `backlinks/<uuid>.json`. A fetch of either that 404s is an incomplete publish or a stale client catalog. Front matter 404s when the CID is wrong or the file was pruned. An asset 404s when the markdown destination was not produced by this publisher (the author wrote `assets/...` by hand and it did not match a published file).
+A complete published document always has `articles/<uuid>.json` and `backlinks/<uuid>.json`. A fetch of either that 404s is an incomplete publish or a stale client catalog. Front matter 404s when the CID is wrong or the file was pruned. An asset 404s when the markdown destination was not produced by this publisher (the author wrote `assets/...` by hand and it did not match a published file). `backlinks/<sha256>.json` 404s when that hash was not referenced by a published document.
 
 ## Flags that change the tree
 

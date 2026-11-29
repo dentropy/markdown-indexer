@@ -174,7 +174,7 @@ func runWith(args []string, stdout, stderr io.Writer, stdin io.Reader) error {
 			return fmt.Errorf("encode assets: %w", err)
 		}
 	case opts.backlinks && opts.backlinksDir != "":
-		if err := publishBacklinks(docs, opts, notices); err != nil {
+		if err := publishBacklinks(docs, ix.Assets, opts, notices); err != nil {
 			return err
 		}
 	case opts.backlinks && opts.id != "":
@@ -236,7 +236,7 @@ func scanVault(opts options, stderr io.Writer) (*markdownindexer.Index, error) {
 	ix, err := markdownindexer.Scan(opts.dir, markdownindexer.Options{
 		Pattern:    opts.pattern,
 		IDKey:      opts.idKey,
-		HashAssets: opts.assets || opts.siteDir != "",
+		HashAssets: opts.assets || opts.siteDir != "" || opts.backlinksDir != "",
 	})
 	if err != nil {
 		return nil, err
@@ -329,7 +329,7 @@ func parseFlags(args []string, output io.Writer) (options, error) {
 	fs.BoolVar(&opts.manifest, "manifest", false, "output a single JSON file listing every processed document's title, uuid, and path")
 	fs.BoolVar(&opts.wikilinks, "wikilinks", false, "output a JSON graph of wikilinks instead of the document index")
 	fs.BoolVar(&opts.backlinks, "backlinks", false, "output each document's incoming links instead of the document index")
-	fs.StringVar(&opts.backlinksDir, "backlinks-dir", "", "write one backlinks JSON file per document into this directory (implies -backlinks)")
+	fs.StringVar(&opts.backlinksDir, "backlinks-dir", "", "write backlinks JSON for each document and each referenced asset hash into this directory (implies -backlinks)")
 	fs.BoolVar(&opts.assets, "assets", false, "output the hashed non-markdown files instead of the document index")
 	fs.StringVar(&opts.assetsDir, "assets-dir", "", "write hashed asset files into this directory (implies -assets)")
 	fs.StringVar(&opts.siteDir, "site-dir", "", "publish articles, frontmatter, assets, directory.json, and backlinks into this directory")
@@ -666,13 +666,17 @@ func buildWikilinkGraph(docs []markdownindexer.Document) map[string]markdowninde
 	return markdownindexer.BuildEdges(docs)
 }
 
-// publishBacklinks writes one backlinks file per document through
-// markdowntools and reports what changed. -quiet silences the notices.
-func publishBacklinks(docs []markdownindexer.Document, opts options, notices io.Writer) error {
+// publishBacklinks writes one backlinks file per document and one per
+// referenced asset hash through markdowntools and reports what changed.
+// -quiet silences the notices.
+func publishBacklinks(docs []markdownindexer.Document, assets []markdownindexer.Asset, opts options, notices io.Writer) error {
 	written, removed, err := markdowntools.WriteBacklinks(
 		markdownindexer.BuildBacklinks(docs),
 		opts.backlinksDir,
-		markdowntools.BacklinksOptions{Prune: opts.prune},
+		markdowntools.BacklinksOptions{
+			Prune:  opts.prune,
+			Assets: markdownindexer.BuildAssetBacklinks(docs, assets),
+		},
 	)
 	if err != nil {
 		return err

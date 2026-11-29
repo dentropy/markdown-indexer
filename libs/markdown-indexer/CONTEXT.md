@@ -58,6 +58,10 @@ _Avoid_: link object, relationship
 A resolved body `INTERNAL` edge arriving at a document. The incoming links are derived from the graph, not stored in the index; every document with a UUID publishes one entry, empty when nothing links to it. A front matter edge is not a backlink.
 _Avoid_: incoming link, reverse link, reference
 
+**Asset backlink**:
+A body reference arriving at an asset, identified by the sha256 of that asset's bytes. Derived, not stored. An asset with no such reference has none. A front matter reference is not an asset backlink.
+_Avoid_: asset edge, reverse asset link
+
 ## The index
 
 **Article**:

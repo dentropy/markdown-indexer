@@ -15,6 +15,7 @@
 | **Front matter edge** | A wikilink, markdown link, or `#name` found in a front matter string. Not a body wikilink, not a body embed, and not a tag. |
 | **Edge**            | One relationship leaving a document: a body wikilink, a body embed, a body tag, or a front matter edge. Keyed by content address. |
 | **Backlink**        | A resolved body `INTERNAL` edge arriving at a document. One entry in that document's published backlinks file. Unlike an edge, it is derived rather than stored in the index. |
+| **Asset backlink**  | A body reference that resolves to a hashed asset. One entry in `backlinks/<sha256>.json`. Derived, not stored. A hash nothing references publishes no file. |
 | **Article**         | The published per-document record: UUID, path, front matter content address, and markdown body, without the inlined front matter object. |
 | **Manifest**        | The vault's file directory as one value: every document with a UUID, ordered by path, carrying only its title, UUID, and path. Derived, not stored. |
 | **Index**           | The in-memory collection of documents, edges, and assets derived from the vault.                                      |

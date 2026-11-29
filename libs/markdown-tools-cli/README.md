@@ -93,7 +93,7 @@ export VAULT_DIR=`~/Vault`
 # Get the backlinks
 ./markdown-tools-cli -dir $VAULT_DIR -backlinks
 
-# Publish one backlinks file per document
+# Publish backlinks files for documents and referenced asset hashes
 ./markdown-tools-cli -dir $VAULT_DIR -backlinks-dir site/backlinks
 
 ```
@@ -107,7 +107,7 @@ export VAULT_DIR=`~/Vault`
 | `-include-unshared`       | `false`    | Load every document; by default only `share: true` documents   |
 | `-wikilinks` | `false`    | Output the wikilink graph instead of the document index        |
 | `-backlinks` | `false`    | Output each document's incoming links instead of the index     |
-| `-backlinks-dir` | *(unset)* | Write one backlinks file per document; implies `-backlinks`  |
+| `-backlinks-dir` | *(unset)* | Write one backlinks file per document and one per referenced asset hash; implies `-backlinks` and hashes non-markdown files |
 | `-assets`    | `false`    | Output the hashed non-markdown files instead of the index      |
 | `-assets-dir`| *(unset)*  | Write hashed asset files; implies `-assets`                    |
 | `-site-dir`  | *(unset)*  | Publish articles, frontmatter, assets, directory.json, and backlinks |
@@ -189,8 +189,10 @@ then source UUID.
 ./markdown-tools-cli -dir testdata/vault -F -q -backlinks -id <uuid>
 ```
 
-`-backlinks-dir` writes one file per document, `site/backlinks/<uuid>.json`,
-instead of printing:
+`-backlinks-dir` writes `site/backlinks/<uuid>.json` for each loaded document
+and `site/backlinks/<sha256>.json` for each asset hash one of those documents
+references, instead of printing. The flag hashes non-markdown files. `-backlinks`
+on stdout does not, and that JSON stays the document map.
 
 ```sh
 ./markdown-tools-cli -dir testdata/vault -F -q -backlinks-dir site/backlinks
@@ -198,11 +200,12 @@ instead of printing:
 
 Each file is written atomically and only when its bytes change, so a repeat run
 is cheap. `-prune` (on by default) removes regular `*.json` files in that
-directory that no longer belong to a loaded document; point it at a dedicated
-folder, because anything else there is treated as stale. Pass `-prune=false` to
-keep old files. An ID that cannot be a single file name (a path separator,
-`..`, a control character) aborts the run: document IDs come from front matter
-and must not steer the writer outside the directory.
+directory whose stem is neither a loaded document id nor a referenced asset
+hash; point it at a dedicated folder, because anything else there is treated as
+stale. Pass `-prune=false` to keep old files. An ID that cannot be a single
+file name (a path separator, `..`, a control character) aborts the run: document
+IDs come from front matter and must not steer the writer outside the directory.
+A hash that is not 64 lowercase hex characters aborts the same way.
 
 Both ends of a backlink come from the loaded document set, so the default share
 filter never leaks an unshared document's title or path. `-include-unshared`
@@ -282,6 +285,7 @@ site/
   frontmatter/<frontmatter_cid>.json
   assets/<sha256>.<ext>
   backlinks/<uuid>.json
+  backlinks/<sha256>.json
 ```
 
 ```sh
@@ -290,7 +294,8 @@ markdown-tools-cli -dir ./notes -site-dir ./site
 
 Article bodies have vault asset links rewritten to `assets/<sha256>.<ext>`.
 Document wikilinks stay. Only assets referenced by published documents are
-copied, so the share filter applies to binaries. The host must send
+copied, so the share filter applies to binaries. Each of those hashes also has
+`backlinks/<sha256>.json`. The host must send
 `Access-Control-Allow-Origin` if an app on another origin will `fetch` these
 files.
 
@@ -613,7 +618,7 @@ markdown-tools-cli -dir testdata/vault -F -q -include-unshared -backlinks | jq -
 # One document's file, ready to serve.
 markdown-tools-cli -dir testdata/vault -F -q -include-unshared -backlinks -id <uuid>
 
-# The whole tree, one file per document.
+# The whole tree: one file per document, and one per referenced asset hash.
 markdown-tools-cli -dir testdata/vault -F -q -include-unshared -backlinks-dir site/backlinks
 find site/backlinks -name '*.json' | wc -l
 ```
