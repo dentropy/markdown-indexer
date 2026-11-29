@@ -50,7 +50,9 @@ backlinks := idx.Backlinks() // map[target UUID]Backlinks, derived on demand
 
 Backlinks are the resolved body `INTERNAL` edges arriving at a document. They
 are computed from the graph, not stored, and every document with a UUID gets an
-entry, empty when nothing links to it. See [Usage](../../docs/usage.md#backlinks).
+entry, empty when nothing links to it. `AssetBacklinks()` is the same idea for
+a body reference that resolves to a hashed asset, keyed by sha256, omitting
+hashes nothing references. See [Usage](../../docs/usage.md#backlinks).
 
 ```go
 manifest := idx.Manifest() // Manifest{Documents: []ManifestEntry{{Title, UUID, Path}, ...}}

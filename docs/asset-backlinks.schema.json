@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/asset-backlinks.schema.json",
+  "title": "static publisher asset backlinks",
+  "description": "The incoming links for one hashed asset, published at /backlinks/$SHA256.json. A body embed, markdown image, or wikilink that resolves to the asset becomes one entry. The file exists only when at least one published document resolves to that hash. Document backlinks stay in backlinks.schema.json and are not this shape.",
+  "type": "object",
+  "required": ["sha256", "backlinks"],
+  "additionalProperties": false,
+  "properties": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Hex sha256 of the asset bytes. It is also the file name. Identical bytes share one file."
+    },
+    "backlinks": {
+      "type": "array",
+      "description": "Incoming links, sorted by source title, then link title, then source UUID.",
+      "items": { "$ref": "#/$defs/backlink" }
+    }
+  },
+  "$defs": {
+    "backlink": {
+      "title": "asset backlink",
+      "description": "One body reference that resolved to this asset.",
+      "type": "object",
+      "required": ["from_document_id", "from_name", "from_relative_path", "title", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "from_document_id": {
+          "type": "string",
+          "description": "UUID of the source document."
+        },
+        "from_name": {
+          "type": "string",
+          "description": "The source document's display title (front matter title, else file name)."
+        },
+        "from_relative_path": {
+          "type": "string",
+          "description": "The source document's path relative to the vault root, with forward slashes."
+        },
+        "title": {
+          "type": "string",
+          "description": "The link's display text: the pipe alias or image alt text when present, otherwise the raw target."
+        },
+        "label": {
+          "type": "string",
+          "const": "INTERNAL_ASSET",
+          "description": "Asset backlinks are body references that resolved to a vault file. Document backlinks use INTERNAL."
+        }
+      }
+    }
+  }
+}

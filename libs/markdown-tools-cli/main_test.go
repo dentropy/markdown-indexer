@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -1201,6 +1203,51 @@ func TestBacklinksDir(t *testing.T) {
 	}
 }
 
+func TestBacklinksDirWritesAssetHash(t *testing.T) {
+	dir := t.TempDir()
+	writeTestMD(t, dir, "alpha.md", "---\nuuid: aaa\ntitle: Alpha\nshare: true\n---\nSee ![[pic.png|the pic]] and [[beta]].\n")
+	writeTestMD(t, dir, "beta.md", "---\nuuid: bbb\nshare: true\n---\nBeta.\n")
+	png := []byte("PNG")
+	if err := os.WriteFile(filepath.Join(dir, "pic.png"), png, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(png)
+	hash := hex.EncodeToString(sum[:])
+
+	out := filepath.Join(t.TempDir(), "backlinks")
+	var stdout, stderr strings.Builder
+	if err := runWith([]string{"-dir", dir, "-backlinks-dir", out, "-q"}, &stdout, &stderr, strings.NewReader("")); err != nil {
+		t.Fatalf("%v\n%s", err, stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("directory mode should not write JSON to stdout: %s", stdout.String())
+	}
+	for _, name := range []string{"aaa.json", "bbb.json", hash + ".json"} {
+		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
+			t.Errorf("%s should be written: %v", name, err)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(out, hash+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got markdownindexer.AssetBacklinks
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("hash file: %v\n%s", err, data)
+	}
+	if got.SHA256 != hash || len(got.Backlinks) != 1 || got.Backlinks[0].FromDocumentID != "aaa" || got.Backlinks[0].Title != "the pic" {
+		t.Errorf("hash file = %+v", got)
+	}
+
+	var backlinksOut strings.Builder
+	if err := runWith([]string{"-dir", dir, "-backlinks", "-q"}, &backlinksOut, &stderr, strings.NewReader("")); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(backlinksOut.String(), "sha256") || strings.Contains(backlinksOut.String(), `"assets"`) {
+		t.Errorf("-backlinks stdout must stay document-only: %s", backlinksOut.String())
+	}
+}
+
 func TestBacklinksDirKeepStale(t *testing.T) {
 	dir := backlinksVault(t)
 	out := t.TempDir()
@@ -1483,6 +1530,16 @@ func TestRunWithSiteDir(t *testing.T) {
 	}
 	if len(entries) != 1 {
 		t.Errorf("want one published asset (secret.png unreferenced by shared docs), got %v", entries)
+	}
+	sum := sha256.Sum256([]byte("PNG"))
+	hash := hex.EncodeToString(sum[:])
+	if _, err := os.Stat(filepath.Join(out, "backlinks", hash+".json")); err != nil {
+		t.Errorf("referenced asset should publish backlinks/%s.json: %v", hash, err)
+	}
+	secretSum := sha256.Sum256([]byte("SECRET"))
+	secretHash := hex.EncodeToString(secretSum[:])
+	if _, err := os.Stat(filepath.Join(out, "backlinks", secretHash+".json")); !os.IsNotExist(err) {
+		t.Errorf("unshared asset must not get a backlinks file, err=%v", err)
 	}
 
 	stderr.Reset()

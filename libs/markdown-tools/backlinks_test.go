@@ -174,6 +174,149 @@ func TestWriteBacklinksRejectsEmptyDirectory(t *testing.T) {
 	}
 }
 
+func TestWriteBacklinksAssetHash(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "backlinks")
+	hash := strings.Repeat("ab", 32)
+	set := map[string]markdownindexer.Backlinks{"aaa": {}}
+	assets := map[string]markdownindexer.AssetBacklinks{
+		hash: {
+			Backlinks: []markdownindexer.Backlink{{
+				FromDocumentID:   "aaa",
+				FromName:         "Alpha",
+				FromRelativePath: "alpha.md",
+				Title:            "pic.png",
+				Label:            "INTERNAL_ASSET",
+			}},
+		},
+	}
+
+	written, _, err := WriteBacklinks(set, out, BacklinksOptions{Assets: assets})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"aaa.json", hash + ".json"}; !equalStrings(written, want) {
+		t.Errorf("written = %v, want %v", written, want)
+	}
+	data, err := os.ReadFile(filepath.Join(out, hash+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got markdownindexer.AssetBacklinks
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("decode hash file: %v\n%s", err, data)
+	}
+	if got.SHA256 != hash || len(got.Backlinks) != 1 || got.Backlinks[0].Label != "INTERNAL_ASSET" {
+		t.Errorf("hash file = %+v", got)
+	}
+}
+
+func TestWriteBacklinksPrunesStaleAssetHash(t *testing.T) {
+	out := t.TempDir()
+	hash := strings.Repeat("ab", 32)
+	staleHash := strings.Repeat("cd", 32)
+	writeMD(t, out, "stale.json", "{}\n")
+	writeMD(t, out, staleHash+".json", "{}\n")
+	writeMD(t, out, "notes.txt", "not ours\n")
+
+	written, removed, err := WriteBacklinks(
+		map[string]markdownindexer.Backlinks{"aaa": {}},
+		out,
+		BacklinksOptions{
+			Prune: true,
+			Assets: map[string]markdownindexer.AssetBacklinks{
+				hash: {Backlinks: []markdownindexer.Backlink{{
+					FromDocumentID: "aaa",
+					FromName:       "Alpha",
+					Title:          "pic.png",
+					Label:          "INTERNAL_ASSET",
+				}}},
+			},
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"aaa.json", hash + ".json"}; !equalStrings(written, want) {
+		t.Errorf("written = %v, want %v", written, want)
+	}
+	if want := []string{staleHash + ".json", "stale.json"}; !equalStrings(removed, want) {
+		t.Errorf("removed = %v, want %v", removed, want)
+	}
+	for _, name := range []string{"aaa.json", hash + ".json", "notes.txt"} {
+		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
+			t.Errorf("%s should remain: %v", name, err)
+		}
+	}
+}
+
+func TestWriteBacklinksWithoutPruneKeepsStaleHash(t *testing.T) {
+	out := t.TempDir()
+	staleHash := strings.Repeat("cd", 32)
+	writeMD(t, out, staleHash+".json", "{}\n")
+
+	_, removed, err := WriteBacklinks(
+		map[string]markdownindexer.Backlinks{"aaa": {}},
+		out,
+		BacklinksOptions{Assets: map[string]markdownindexer.AssetBacklinks{
+			strings.Repeat("ab", 32): {},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 0 {
+		t.Errorf("removed = %v, want none", removed)
+	}
+	if _, err := os.Stat(filepath.Join(out, staleHash+".json")); err != nil {
+		t.Errorf("stale hash file should survive without Prune: %v", err)
+	}
+}
+
+func TestWriteBacklinksRejectsBadAssetHash(t *testing.T) {
+	hashes := []string{"", "abc", strings.Repeat("A", 64), strings.Repeat("g", 64), "../" + strings.Repeat("a", 60)}
+	for _, hash := range hashes {
+		t.Run(hash, func(t *testing.T) {
+			out := t.TempDir()
+			if err := os.WriteFile(filepath.Join(out, "marker.txt"), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err := WriteBacklinks(
+				map[string]markdownindexer.Backlinks{"aaa": {}},
+				out,
+				BacklinksOptions{Prune: true, Assets: map[string]markdownindexer.AssetBacklinks{hash: {}}},
+			)
+			if err == nil || !strings.Contains(err.Error(), "invalid asset backlink hash") {
+				t.Fatalf("want an invalid hash error, got %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(out, "aaa.json")); !os.IsNotExist(err) {
+				t.Errorf("a bad hash must write nothing, stat err = %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(out, "marker.txt")); err != nil {
+				t.Errorf("existing files must stay: %v", err)
+			}
+		})
+	}
+}
+
+func TestWriteBacklinksRejectsHashCollidingWithDocumentID(t *testing.T) {
+	id := strings.Repeat("ab", 32)
+	out := t.TempDir()
+	if err := os.WriteFile(filepath.Join(out, "marker.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := WriteBacklinks(
+		map[string]markdownindexer.Backlinks{id: {}},
+		out,
+		BacklinksOptions{Assets: map[string]markdownindexer.AssetBacklinks{id: {}}},
+	)
+	if err == nil || !strings.Contains(err.Error(), "both a document id and an asset hash") {
+		t.Fatalf("want a collision error, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(out, id+".json")); !os.IsNotExist(err) {
+		t.Errorf("a collision must write nothing, stat err = %v", err)
+	}
+}
+
 func TestWriteBacklinksDirectoryIsAFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "not-a-dir")
 	if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {

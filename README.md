@@ -68,14 +68,21 @@ changed, err := markdowntools.InitFrontMatter(idx, "./notes", "uuid", nil)
 
 Backlinks are the resolved body wikilinks arriving at a document. The indexer
 derives them; the tools publish one file per document, matching
-[`backlinks.schema.json`](docs/backlinks.schema.json).
+[`backlinks.schema.json`](docs/backlinks.schema.json). A body reference that
+resolves to a hashed asset is published beside those files as
+`backlinks/<sha256>.json`, matching
+[`asset-backlinks.schema.json`](docs/asset-backlinks.schema.json). `-backlinks`
+on stdout stays the document map.
 
 ```go
 backlinks := idx.Backlinks()
 written, removed, err := markdowntools.WriteBacklinks(
 	backlinks,
 	"./site/backlinks",
-	markdowntools.BacklinksOptions{Prune: true},
+	markdowntools.BacklinksOptions{
+		Prune:  true,
+		Assets: idx.AssetBacklinks(),
+	},
 )
 ```
 
@@ -83,7 +90,7 @@ From the CLI:
 
 ```sh
 markdown-tools-cli -dir ./notes -backlinks            # JSON on stdout
-markdown-tools-cli -dir ./notes -backlinks-dir site/backlinks  # one file per document
+markdown-tools-cli -dir ./notes -backlinks-dir site/backlinks  # one file per document, and one per referenced asset hash
 ```
 
 ## Publish a manifest
@@ -129,6 +136,7 @@ site/articles/<uuid>.json
 site/frontmatter/<cid>.json
 site/assets/<sha256>.<ext>
 site/backlinks/<uuid>.json
+site/backlinks/<sha256>.json
 ```
 
 ## A note on the names

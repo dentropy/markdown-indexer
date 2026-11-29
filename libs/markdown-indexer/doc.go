@@ -18,7 +18,10 @@
 // BuildBacklinks turn the resolved body INTERNAL edges arriving at a document
 // into that document's incoming links, the shape a publisher serves at
 // backlinks/<uuid>.json. Every document with a UUID gets an entry, empty when
-// nothing links to it.
+// nothing links to it. AssetBacklinks and BuildAssetBacklinks do the same for
+// a body reference that resolves to a hashed asset, served at
+// backlinks/<sha256>.json. A hash nothing references is omitted, and the hash
+// is not stored on the edge.
 //
 //	idx, err := markdownindexer.Scan("./notes", markdownindexer.Options{})
 //	if err != nil {

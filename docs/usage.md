@@ -118,6 +118,37 @@ with the greatest relative path, the same rule as `Index.ByUUID`. With
 `Shared: true`, both ends of a backlink come from the surviving documents, so an
 unshared document never appears as a source.
 
+## Asset backlinks
+
+An asset backlink is a body reference that resolves to a hashed asset. The
+incoming links are derived, never stored, and the hash stays off the edge:
+
+```go
+assets := idx.AssetBacklinks()
+for hash, doc := range assets {
+	fmt.Println(hash, len(doc.Backlinks))
+}
+```
+
+`AssetBacklinks()` returns a map keyed by hex sha256, the shape published at
+`backlinks/<sha256>.json` (see
+[asset-backlinks.schema.json](asset-backlinks.schema.json)).
+`BuildAssetBacklinks(docs, assets)` does the same for values held somewhere
+other than an index. Both rebuild edges from the documents they are given, so
+a filtered document slice cannot leak a source that was scanned and then
+dropped. A hash nothing in that set resolves to is omitted. With hashing off,
+the map is empty.
+
+Kept: a body `![[target]]` that is not a markdown embed, a body
+`![alt](destination)`, and a body `[[target]]` that did not resolve to a
+document, when `ResolveAsset` accepts the target. Dropped: URL targets, front
+matter, markdown links without `!`, ambiguous basenames, missing files, a
+wikilink that resolved to a document, and a hash that is not 64 lowercase hex
+characters. Each entry uses the same fields as a document backlink, with
+`label` set to `INTERNAL_ASSET`. Sorting matches document backlinks. The same
+link written twice is one entry. Two aliases are two entries. Two raw targets
+that resolve to one hash are two entries in one file.
+
 ## Manifest
 
 The manifest is the vault's file directory as one value: every document with a

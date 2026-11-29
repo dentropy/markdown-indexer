@@ -8,6 +8,7 @@ and their field names are fixed. The schemas are kept as files next to this one:
 | [documents.schema.json](documents.schema.json) | The document index, keyed by UUID                  | `$defs.document`   |
 | [wikilinks.schema.json](wikilinks.schema.json) | The graph of wikilinks, inline tags, and front matter edges, keyed by content address | `$defs.wikilink`   |
 | [backlinks.schema.json](backlinks.schema.json) | The incoming links for one document, published at `/backlinks/$UUID.json` | `$defs.backlink` |
+| [asset-backlinks.schema.json](asset-backlinks.schema.json) | The incoming links for one hashed asset, published at `/backlinks/$SHA256.json` | `$defs.backlink` |
 | [directory.schema.json](directory.schema.json) | The single-file directory of the vault: every document's title, UUID, and path | `$defs.entry` |
 | [assets.schema.json](assets.schema.json) | The hashed non-markdown files, keyed by relative path, when `HashAssets` is on | `$defs.asset` |
 | [articles.schema.json](articles.schema.json) | The published per-document JSON at `/articles/$UUID.json` | the root object |
@@ -36,6 +37,12 @@ entry on that target. Unresolved targets, `URL` edges, and self-links are
 dropped, and a document with no incoming links still gets a file with an empty
 `backlinks` array. The envelope is one document's file, and `$defs.backlink` is
 one entry inside it.
+
+`asset-backlinks.schema.json` is a different envelope for
+`/backlinks/$SHA256.json`: `sha256` instead of `document_id`, and `label` const
+`INTERNAL_ASSET`. It describes a body reference that resolved to a hashed
+asset. A hash nothing references has no file. The document schema's `INTERNAL`
+const is unchanged.
 
 The UUID is not a field of its own in the document index. `Document.ID` is
 deliberately not serialized there: it is read out of `metadata` under
